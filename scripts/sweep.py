@@ -3,6 +3,7 @@ import csv
 import os
 import shutil
 import sys
+import traceback
 from multiprocessing import Pool
 from pathlib import Path
 
@@ -27,10 +28,14 @@ def work(job):
         shutil.rmtree(run_dir)
     run_dir.mkdir(parents=True)
     sys.stdout = sys.stderr = open(run_dir / "log.txt", "w", buffering=1)
-    train(load_config(**overrides), run_dir)
-    with open(run_dir / "episodes.csv") as f:
-        soups = [float(r["soups"]) for r in csv.DictReader(f)][-100:]
-    return run_dir, sum(soups) / len(soups)
+    try:
+        train(load_config(**overrides), run_dir)
+        with open(run_dir / "episodes.csv") as f:
+            soups = [float(r["soups"]) for r in csv.DictReader(f)][-100:]
+        return run_dir, sum(soups) / len(soups)
+    except Exception:
+        traceback.print_exc()
+        return run_dir, None
 
 
 if __name__ == "__main__":
@@ -54,6 +59,12 @@ if __name__ == "__main__":
     if args.dry_run:
         sys.exit()
 
+    failed = 0
     with Pool(args.workers, maxtasksperchild=1) as pool:
         for d, soups in pool.imap_unordered(work, jobs):
-            print(f"done {d} soups_sma100={soups:.2f}", flush=True)
+            if soups is None:
+                failed += 1
+                print(f"FAIL {d}", flush=True)
+            else:
+                print(f"done {d} soups_sma100={soups:.2f}", flush=True)
+    sys.exit(1 if failed else 0)
