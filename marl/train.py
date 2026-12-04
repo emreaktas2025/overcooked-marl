@@ -9,7 +9,7 @@ import yaml
 from marl.env import Overcooked, cooking_starts
 from marl.networks import ActorCritic
 from marl.ppo import RolloutBuffer, ppo_update
-from marl.shaping import agent_rewards, potential, shaping_weight
+from marl.shaping import agent_rewards, gate_env_shaping, potential, shaping_weight
 
 EP_COLS = ["episode", "soups", "deliveries", "full_cooks", "partial_cooks", "onions_potted", "shaping_weight"]
 UPDATE_COLS = ["episode", "policy_loss", "value_loss", "entropy", "approx_kl", "clip_frac"]
@@ -49,6 +49,8 @@ def train(cfg, run_dir):
             actions, logp, values = model.act(obs)
             prev_state = env.state
             next_obs, sparse, env_shaped, done, info = env.step(actions)
+            if cfg.shaping == "gated":
+                env_shaped = gate_env_shaping(prev_state, env.state, env_shaped, env.mdp, env.swapped)
             phi_next = potential(env.state, env.mdp)
             rewards = agent_rewards(cfg.shaping, sparse, env_shaped, phi, phi_next, w, cfg.gamma)
             critic_obs = model.critic_input(torch.as_tensor(obs)).numpy()

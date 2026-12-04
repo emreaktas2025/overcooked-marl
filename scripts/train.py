@@ -12,7 +12,7 @@ from marl.train import train
 p = argparse.ArgumentParser()
 p.add_argument("--layout", required=True, choices=LAYOUTS)
 p.add_argument("--method", choices=["ippo", "mappo"])
-p.add_argument("--shaping", choices=["env", "potential"])
+p.add_argument("--shaping", choices=["env", "gated", "potential"])
 p.add_argument("--seed", type=int)
 p.add_argument("--episodes", type=int)
 p.add_argument("--run-dir")

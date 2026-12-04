@@ -8,7 +8,7 @@ import yaml
 class Config:
     layout: str
     method: str = "ippo"  # ippo | mappo
-    shaping: str = "env"  # env | potential
+    shaping: str = "gated"  # env | gated | potential
     seed: int = 0
     episodes: int = 8000
     anneal_fraction: float = 0.8

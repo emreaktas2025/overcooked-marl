@@ -1,6 +1,6 @@
 import numpy as np
 
-from marl.env import is_valid_soup
+from marl.env import ENV_SHAPING, is_valid_soup
 
 # Potential Φ(s) for F = γΦ(s') − Φ(s) (Ng, Harada & Russell 1999). It counts progress toward
 # a deliverable soup: onions, onions in a pot, a pot cooking, a dish matched to a cooking pot,
@@ -41,8 +41,27 @@ def shaping_weight(episode, anneal_episodes):
     return max(0.0, 1 - episode / anneal_episodes)
 
 
+def gate_env_shaping(prev_state, state, env_shaped, mdp, swapped):
+    # env shaping pays for picking up a soup/dish even when the soup is partial and delivers 0;
+    # take those payments back so 1-onion soups aren't worth farming
+    out = np.array(env_shaped, dtype=float)
+    valid_cooking = any(
+        state.has_object(pos) and (state.get_object(pos).is_cooking or state.get_object(pos).is_ready)
+        and is_valid_soup(state.get_object(pos), state, mdp)
+        for pos in mdp.get_pot_locations())
+    for p in range(2):
+        i = 1 - p if swapped else p
+        before, now = prev_state.players[p].held_object, state.players[p].held_object
+        if before is not None and before.name == "dish" and now is not None and now.name == "soup":
+            if not is_valid_soup(now, state, mdp):
+                out[i] -= ENV_SHAPING["SOUP_PICKUP_REWARD"]
+        elif before is None and now is not None and now.name == "dish" and not valid_cooking:
+            out[i] -= ENV_SHAPING["DISH_PICKUP_REWARD"]
+    return np.maximum(out, 0.0)
+
+
 def agent_rewards(mode, sparse, env_shaped, phi, phi_next, w, gamma):
-    if mode == "env":
+    if mode in ("env", "gated"):
         return sparse / 2 + w * np.asarray(env_shaped)
     if mode == "potential":
         return np.full(2, sparse / 2 + w * (gamma * phi_next - phi) / 2)

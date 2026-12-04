@@ -15,10 +15,11 @@ from marl.train import train
 
 CC = "counter_circuit_o_1order"
 GRIDS = {
-    "pilot": [("ippo", "potential", CC, 0), ("ippo", "env", CC, 0),
-              ("ippo", "potential", "forced_coordination", 0), ("ippo", "potential", "cramped_room", 0)],
-    "main": [(m, "potential", l, s) for m in ("ippo", "mappo") for l in LAYOUTS for s in (0, 1, 2)],
-    "ablation": [("ippo", "env", l, s) for l in ("cramped_room", CC) for s in (0, 1, 2)],
+    "pilot": [("ippo", "gated", CC, 0), ("ippo", "gated", "cramped_room", 0),
+              ("ippo", "env", CC, 0), ("ippo", "potential", "cramped_room", 0)],
+    "main": [(m, "gated", l, s) for m in ("ippo", "mappo") for l in LAYOUTS for s in (0, 1, 2)],
+    "ablation": [("ippo", "env", l, s) for l in ("cramped_room", CC) for s in (0, 1, 2)]
+                + [("ippo", "potential", l, 0) for l in ("cramped_room", CC)],
 }
 
 

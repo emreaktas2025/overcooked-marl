@@ -5,7 +5,7 @@ episodes:
   forced_coordination: 12000
   counter_circuit_o_1order: 20000
 method: ippo
-shaping: env
+shaping: gated
 seed: 0
 anneal_fraction: 0.8
 batch_episodes: 10

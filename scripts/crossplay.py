@@ -20,7 +20,7 @@ args = p.parse_args()
 torch.set_num_threads(1)
 groups = defaultdict(dict)
 for run_dir, cfg in finished_runs(args.runs_dir):
-    if cfg["shaping"] == "potential":
+    if cfg["shaping"] == "gated":
         groups[(cfg["method"], cfg["layout"])][cfg["seed"]] = load_model(run_dir)
 
 rows = []
