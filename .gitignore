@@ -6,3 +6,4 @@ __pycache__/
 runs/
 .planning/
 .DS_Store
+ice/logs/
