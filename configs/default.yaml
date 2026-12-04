@@ -1,0 +1,21 @@
+episodes:
+  cramped_room: 8000
+  asymmetric_advantages: 8000
+  coordination_ring: 12000
+  forced_coordination: 12000
+  counter_circuit_o_1order: 20000
+method: ippo
+shaping: env
+seed: 0
+anneal_fraction: 0.8
+batch_episodes: 10
+lr: 0.0003
+gamma: 0.99
+lam: 0.95
+clip: 0.2
+vf_coef: 0.5
+ent_coef: 0.01
+epochs: 4
+minibatch: 400
+hidden: 256
+max_grad_norm: 0.5
