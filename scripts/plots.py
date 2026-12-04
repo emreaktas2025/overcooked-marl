@@ -45,7 +45,10 @@ def ci95(x):
     return stats.t.ppf(0.975, n - 1) * x.std(ddof=1) / np.sqrt(n)
 
 
-def sma(x, w=100):
+W = 100
+
+
+def sma(x, w=W):
     c = np.cumsum(np.insert(np.asarray(x, dtype=float), 0, 0))
     n = np.arange(1, len(x) + 1)
     return (c[1:] - c[np.maximum(n - w, 0)]) / np.minimum(n, w)
@@ -69,14 +72,17 @@ def load_runs():
 
 
 def curve(seeds, key):
+    # start at episode w: earlier points average over fewer than w episodes
     n = min(len(s[key]) for s in seeds)
-    y = np.stack([sma(s[key][:n]) for s in seeds])
-    ci = np.array([ci95(y[:, i]) for i in range(n)]) if len(seeds) > 1 else np.zeros(n)
-    return np.arange(1, n + 1), y.mean(0), ci
+    y = np.stack([sma(s[key][:n])[W - 1:] for s in seeds])
+    ci = np.array([ci95(y[:, i]) for i in range(y.shape[1])]) if len(seeds) > 1 else np.zeros(y.shape[1])
+    return np.arange(W, n + 1), y.mean(0), ci
 
 
 def draw(ax, seeds, key, color, label=None):
     x, m, ci = curve(seeds, key)
+    if not len(x):
+        return None
     ax.plot(x, m, color=color, label=label)
     if len(seeds) > 1:
         ax.fill_between(x, m - ci, m + ci, color=color, alpha=0.18, linewidth=0)
@@ -85,7 +91,8 @@ def draw(ax, seeds, key, color, label=None):
 
 def finish(ax, labels, top_min=0.5):
     # floor the y range so flat zero lines sit above the axis spine
-    top = max([top_min] + [l.get_ydata().max() for l in ax.get_lines()])
+    top = max([top_min] + [l.get_ydata().max() for l in ax.get_lines()]
+              + [c.get_paths()[0].vertices[:, 1].max() for c in ax.collections if c.get_paths()])
     ax.set_ylim(-0.04 * top, top * 1.08)
     ax.set_yticks([t for t in ax.get_yticks() if t >= 0])
     ax.margins(x=0.02)
@@ -112,13 +119,17 @@ def learning_curves(runs):
             if not seeds:
                 print(f"learning_curves: no {method}-gated runs for {layout}, skipping")
                 continue
-            any_run = True
-            x, y = draw(ax, seeds, "soups", COLORS[method])
+            pt = draw(ax, seeds, "soups", COLORS[method])
+            if pt is None:
+                print(f"learning_curves: {method} {layout} has < {W} episodes, skipping")
+                continue
+            x, y = pt
             labels.append((x, y, method.upper()))
+            any_run = True
         if any_run:
             finish(ax, labels)
         else:
-            ax.text(0.5, 0.5, "no runs", transform=ax.transAxes, ha="center", color=INK)
+            ax.text(0.5, 0.5, "no data yet", transform=ax.transAxes, ha="center", color=INK)
             ax.axis("off")
     axes[-1].axis("off")
     handles = [plt.Line2D([], [], color=COLORS[m], lw=2, label=m.upper()) for m in ("ippo", "mappo")]
@@ -133,7 +144,7 @@ def shaping_ablation(runs):
     layouts = ("counter_circuit_o_1order", "cramped_room")
     metrics = (("soups", "Soups / episode (100-ep avg)"), ("partial_cooks", "Partial cooks / episode (100-ep avg)"))
     arms = (("ippo", "gated"), ("ippo", "env"), ("ippo", "potential"))
-    fig, axes = plt.subplots(2, 2, figsize=(10, 7), sharex="col")
+    fig, axes = plt.subplots(2, 2, figsize=(10, 7))
     seen = {}
     for i, layout in enumerate(layouts):
         for j, (key, ylabel) in enumerate(metrics):
@@ -149,7 +160,11 @@ def shaping_ablation(runs):
                     print(f"shaping_ablation: no {method}-{shaping} runs for {layout}, skipping")
                     continue
                 label = shaping + (" (1 seed)" if len(seeds) == 1 else "")
-                x, y = draw(ax, seeds, key, COLORS[shaping], label)
+                pt = draw(ax, seeds, key, COLORS[shaping], label)
+                if pt is None:
+                    print(f"shaping_ablation: {method}-{shaping} {layout} has < {W} episodes, skipping")
+                    continue
+                x, y = pt
                 labels.append((x, y, shaping))
                 seen[shaping] = label
             if ax.get_lines():
@@ -236,6 +251,9 @@ runs = load_runs()
 learning_curves(runs)
 shaping_ablation(runs)
 cp = crossplay_stats()
-crossplay(cp)
+if cp:
+    crossplay(cp)
+else:
+    print("no crossplay data, skipping crossplay.png")
 summary(cp)
 print("wrote", fig_dir, res_dir / "summary.md")
