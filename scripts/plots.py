@@ -77,24 +77,23 @@ def curve(seeds, key):
     n = max(len(s[key]) for s in seeds)
     y = [sma(s[key])[W - 1:] for s in seeds]
     m = np.array([np.mean([v[i] for v in y if i < len(v)]) for i in range(max(n - W + 1, 0))])
-    ci = np.array([ci95([v[i] for v in y if i < len(v)]) for i in range(len(m))])
-    return np.arange(W, n + 1), m, ci
+    return np.arange(W, n + 1), m, y
 
 
 def draw(ax, seeds, key, color, label=None):
-    x, m, ci = curve(seeds, key)
+    x, m, y = curve(seeds, key)
     if not len(x):
         return None
-    ax.plot(x, m, color=color, label=label)
     if len(seeds) > 1:
-        ax.fill_between(x, m - ci, m + ci, color=color, alpha=0.18, linewidth=0)
+        for v in y:
+            ax.plot(x[:len(v)], v, color=color, lw=0.8, alpha=0.35)
+    ax.plot(x, m, color=color, label=label)
     return x[-1], m[-1]
 
 
 def finish(ax, labels, top_min=0.5):
     # floor the y range so flat zero lines sit above the axis spine
-    top = max([top_min] + [l.get_ydata().max() for l in ax.get_lines()]
-              + [c.get_paths()[0].vertices[:, 1].max() for c in ax.collections if c.get_paths()])
+    top = max([top_min] + [l.get_ydata().max() for l in ax.get_lines()])
     ax.set_ylim(-0.04 * top, top * 1.08)
     ax.set_yticks([t for t in ax.get_yticks() if t >= 0])
     ax.margins(x=0.02)
@@ -135,7 +134,7 @@ def learning_curves(runs):
             ax.axis("off")
     axes[-1].axis("off")
     handles = [plt.Line2D([], [], color=COLORS[m], lw=2, label=m.upper()) for m in ("ippo", "mappo")]
-    handles.append(Patch(color="#888888", alpha=0.3, label="95% CI over seeds"))
+    handles.append(plt.Line2D([], [], color="#888888", lw=0.8, alpha=0.6, label="individual seeds"))
     axes[-1].legend(handles=handles, loc="center", frameon=False, fontsize=11)
     fig.tight_layout()
     fig.savefig(fig_dir / "learning_curves.png", dpi=150)
@@ -172,9 +171,10 @@ def shaping_ablation(runs):
             if ax.get_lines():
                 finish(ax, labels, 1.0 if key == "soups" else 0.5)
     handles = [plt.Line2D([], [], color=COLORS[s], lw=2, label=seen[s]) for _, s in arms if s in seen]
+    handles.append(plt.Line2D([], [], color="#888888", lw=0.8, alpha=0.6, label="individual seeds"))
     fig.tight_layout(rect=(0, 0.05, 1, 1))
     if handles:
-        fig.legend(handles=handles, loc="lower center", ncol=3, frameon=False)
+        fig.legend(handles=handles, loc="lower center", ncol=4, frameon=False)
     fig.savefig(fig_dir / "shaping_ablation.png", dpi=150)
     plt.close(fig)
 
@@ -205,7 +205,8 @@ def crossplay_stats():
 
 def crossplay(cp):
     fig, ax = plt.subplots(figsize=(10, 4))
-    w, errs = 0.19, []
+    w, top = 0.19, 0.5
+    rng = np.random.default_rng(0)
     for i, layout in enumerate(LAYOUTS):
         for k, method in enumerate(("ippo", "mappo")):
             vals = cp.get((method, layout))
@@ -217,13 +218,11 @@ def crossplay(cp):
                 x = i + (2 * k + h - 1.5) * w
                 ax.bar(x, np.mean(v), w * 0.92, color=COLORS[method], edgecolor="white" if h == 0 else INK,
                        hatch="//" if h else None, linewidth=0.8)
-                errs.append(ci95(v))
-                ax.errorbar(x, np.mean(v), yerr=ci95(v), color=INK, capsize=3, lw=1)
+                ax.scatter(x + rng.uniform(-0.3, 0.3, len(v)) * w, v, s=10, color="black", zorder=3, linewidths=0)
+                top = max(top, max(v))
     ax.set_xticks(range(len(LAYOUTS)), [NAMES[l].replace(" ", "\n", 1) for l in LAYOUTS])
     ax.set_ylabel("Soups / episode")
-    top = max([0.5] + [b.get_height() + 2 * ci for b, ci in zip(ax.patches, errs)])
-    ax.set_ylim(-0.04 * top, top * 1.25)
-    ax.set_yticks([t for t in ax.get_yticks() if t >= 0])
+    ax.set_ylim(0, top * 1.12)
     handles = [Patch(color=COLORS[m], label=m.upper()) for m in ("ippo", "mappo")]
     handles += [Patch(facecolor="white", edgecolor=INK, label="self-play"),
                 Patch(facecolor="white", edgecolor=INK, hatch="//", label="cross-play")]
@@ -237,8 +236,15 @@ def fmt(v):
     return "—" if not len(v) else f"{np.mean(v):.2f} ± {ci95(v):.2f}"
 
 
+def seed_cell(ev, **kw):
+    r = sorted((r for r in ev if all(r[k] == v for k, v in kw.items())), key=lambda r: int(r["seed"]))
+    v = [float(x["mean"]) for x in r]
+    return "—" if not v else f"{np.mean(v):.2f} ({' / '.join(f'{x:.2f}' for x in v)})"
+
+
 def summary(cp):
-    ev = [r for r in read_csv(res_dir / "eval.csv") if r["policy"] == "sampled" and r["shaping"] == "gated"]
+    allev = [r for r in read_csv(res_dir / "eval.csv") if r["policy"] == "sampled"]
+    ev = [r for r in allev if r["shaping"] == "gated"]
     head = ["Layout", "IPPO", "MAPPO"]
     if cp:
         head += ["IPPO self-play", "IPPO cross-play", "MAPPO self-play", "MAPPO cross-play"]
@@ -246,12 +252,16 @@ def summary(cp):
     for layout in LAYOUTS:
         row = [NAMES[layout]]
         for m in ("ippo", "mappo"):
-            row.append(fmt([float(r["mean"]) for r in ev if r["method"] == m and r["layout"] == layout]))
+            row.append(seed_cell(ev, method=m, layout=layout))
         if cp:
             for m in ("ippo", "mappo"):
                 s, c = cp.get((m, layout), ([], []))
                 row += [fmt(s), fmt(c)]
         lines.append("| " + " | ".join(row) + " |")
+    lines += ["", "| Layout (IPPO) | env | gated | potential |", "|---|---|---|---|"]
+    for layout in ("cramped_room", "counter_circuit_o_1order"):
+        lines.append("| " + " | ".join([NAMES[layout]] + [seed_cell(allev, method="ippo", layout=layout, shaping=a)
+                                                         for a in ("env", "gated", "potential")]) + " |")
     (res_dir / "summary.md").write_text("\n".join(lines) + "\n")
 
 
