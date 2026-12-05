@@ -2,6 +2,7 @@ torch==2.2.2
 numpy==1.26.4
 gym==0.26.2
 matplotlib==3.10.7
+scipy==1.15.3
 pyyaml==6.0.2
 imageio==2.37.0
 pygame==2.6.1

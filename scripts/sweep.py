@@ -25,11 +25,11 @@ GRIDS = {
 
 def work(job):
     run_dir, overrides = job
-    if run_dir.exists():
-        shutil.rmtree(run_dir)
-    run_dir.mkdir(parents=True)
-    sys.stdout = sys.stderr = open(run_dir / "log.txt", "w", buffering=1)
     try:
+        if run_dir.exists():
+            shutil.rmtree(run_dir)
+        run_dir.mkdir(parents=True)
+        sys.stdout = sys.stderr = open(run_dir / "log.txt", "w", buffering=1)
         train(load_config(**overrides), run_dir)
         with open(run_dir / "episodes.csv") as f:
             soups = [float(r["soups"]) for r in csv.DictReader(f)][-100:]

@@ -60,7 +60,6 @@ def train(cfg, run_dir):
             partial += invalid
             sparse_total += sparse
             obs, phi = next_obs, phi_next
-        # the horizon is a time limit, so bootstrap from the final obs
         buffer.end_episode(model.value(obs))
 
         stats = info["episode"]["ep_game_stats"]

@@ -25,7 +25,10 @@ class Config:
     max_grad_norm: float = 0.5
 
 
-def load_config(path="configs/default.yaml", **overrides):
+DEFAULT = Path(__file__).resolve().parent.parent / "configs" / "default.yaml"
+
+
+def load_config(path=DEFAULT, **overrides):
     raw = yaml.safe_load(Path(path).read_text())
     per_layout = raw.pop("episodes")
     layout = overrides["layout"]

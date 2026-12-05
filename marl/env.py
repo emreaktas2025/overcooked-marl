@@ -32,7 +32,7 @@ class Overcooked:
         return np.asarray(o[::-1] if self.swapped else o, dtype=np.float32)
 
     def reset(self, swap=None):
-        self.env.reset()
+        self.env.reset(regen_mdp=False)
         self.swapped = bool(self.rng.integers(2)) if swap is None else bool(swap)
         return self._obs(self.env.state)
 

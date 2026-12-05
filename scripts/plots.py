@@ -59,7 +59,7 @@ def load_runs():
     out = {}
     for ep in sorted(runs_dir.glob("*/*/seed*/episodes.csv")):
         cfg_path = ep.parent / "config.yaml"
-        if not cfg_path.exists():
+        if not cfg_path.exists() or not (ep.parent / "model.pt").exists():
             continue
         cfg = yaml.safe_load(cfg_path.read_text())
         with open(ep) as f:
@@ -73,10 +73,12 @@ def load_runs():
 
 def curve(seeds, key):
     # start at episode w: earlier points average over fewer than w episodes
-    n = min(len(s[key]) for s in seeds)
-    y = np.stack([sma(s[key][:n])[W - 1:] for s in seeds])
-    ci = np.array([ci95(y[:, i]) for i in range(y.shape[1])]) if len(seeds) > 1 else np.zeros(y.shape[1])
-    return np.arange(W, n + 1), y.mean(0), ci
+    # seeds with fewer episodes end early; each point averages the seeds that reach it
+    n = max(len(s[key]) for s in seeds)
+    y = [sma(s[key])[W - 1:] for s in seeds]
+    m = np.array([np.mean([v[i] for v in y if i < len(v)]) for i in range(max(n - W + 1, 0))])
+    ci = np.array([ci95([v[i] for v in y if i < len(v)]) for i in range(len(m))])
+    return np.arange(W, n + 1), m, ci
 
 
 def draw(ax, seeds, key, color, label=None):
@@ -188,10 +190,16 @@ def read_csv(path):
 
 def crossplay_stats():
     # {(method, layout): (self_values, cross_values)}
-    out = {}
+    out, pairs = {}, {}
     for r in read_csv(res_dir / "crossplay.csv"):
-        s, c = out.setdefault((r["method"], r["layout"]), ([], []))
-        (s if r["seed_a"] == r["seed_b"] else c).append(float(r["mean"]))
+        key = (r["method"], r["layout"])
+        s, c = out.setdefault(key, ([], []))
+        if r["seed_a"] == r["seed_b"]:
+            s.append(float(r["mean"]))
+        else:
+            pairs.setdefault(key, {}).setdefault(frozenset((r["seed_a"], r["seed_b"])), []).append(float(r["mean"]))
+    for key, d in pairs.items():
+        out[key][1].extend(np.mean(v) for v in d.values())
     return out
 
 

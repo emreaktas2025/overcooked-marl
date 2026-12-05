@@ -4,6 +4,5 @@ __pycache__/
 *.egg-info/
 .venv/
 runs/
-.planning/
 .DS_Store
 ice/logs/

@@ -34,9 +34,11 @@ model = load_model(run_dir)
 env = Overcooked(layout, seed=args.seed)
 viz = StateVisualizer()
 
+
 def frame(state):
     surf = viz.render_state(state, env.mdp.terrain_mtx)
     return np.ascontiguousarray(pygame.surfarray.array3d(surf).swapaxes(0, 1))
+
 
 obs = env.reset()
 frames = [frame(env.state)]
