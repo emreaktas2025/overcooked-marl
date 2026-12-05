@@ -1,0 +1,17 @@
+anneal_fraction: 0.8
+batch_episodes: 10
+clip: 0.2
+ent_coef: 0.01
+episodes: 12000
+epochs: 4
+gamma: 0.99
+hidden: 256
+lam: 0.95
+layout: forced_coordination
+lr: 0.0003
+max_grad_norm: 0.5
+method: ippo
+minibatch: 400
+seed: 1
+shaping: gated
+vf_coef: 0.5
