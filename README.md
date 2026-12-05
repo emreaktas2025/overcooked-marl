@@ -126,7 +126,7 @@ full grid state (the env's lossless state encoding).
 
 Self-play pairs a policy with itself. Cross-play pairs policies from two different seeds, which
 tests whether the agents learned *how to cook* or *how to cook with that particular partner*.
-Each pair is evaluated for 100 episodes (50 per model ordering, chef assignment randomized each
+Each pair is evaluated for 100 episodes (50 per model ordering, chefs randomized each
 episode). Each dot is one seed (self-play) or one pair of seeds (cross-play).
 
 - **Coordination Ring**: every seed of both variants scores 10–12 with itself, and cross-play
